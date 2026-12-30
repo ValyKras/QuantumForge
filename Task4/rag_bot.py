@@ -5,73 +5,116 @@ from langchain_core.prompts import ChatPromptTemplate
 
 # --- НАСТРОЙКИ ---
 INDEX_DIR = "../Task3/faiss_index"
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+MODEL_NAME = "BAAI/bge-small-en-v1.5"  # ИЗМЕНЕНО: совпадает с build_index.py
 
-# 1. Инициализация эмбеддингов
+print(f"🔄 Загрузка модели '{MODEL_NAME}' и индекса из '{INDEX_DIR}'...")
+
 embeddings = HuggingFaceEmbeddings(
     model_name=MODEL_NAME,
     model_kwargs={"device": "cpu"}
 )
 
-# 2. Проверка наличия индекса
 if not os.path.exists(INDEX_DIR):
-    print(f"❌ Ошибка: Папка с индексом '{INDEX_DIR}' не найдена!")
-    print("💡 Сначала выполни: python build_index.py")
+    print(f"❌ Ошибка: Папка '{INDEX_DIR}' не найдена!")
+    print("💡 Совет: Скопируй папку 'faiss_index' из Task3 в текущую папку (Task4).")
     exit(1)
 
-print(f"✅ Папка индекса найдена: {os.path.abspath(INDEX_DIR)}")
-
-# 3. Загрузка векторного индекса
-# ВАЖНО: allow_dangerous_deserialization=True нужен, чтобы FAISS разрешил загрузку своего собственного файла
+# allow_dangerous_deserialization=True обязателен для загрузки pickle-файлов FAISS
 db = FAISS.load_local(INDEX_DIR, embeddings, allow_dangerous_deserialization=True)
 print("✅ Индекс успешно загружен!")
 
-# 4. Вопрос пользователя
-query = input("Введите вопрос (или нажмите Enter для теста): ").strip()
-if not query:
-    query = "Кто такой Аркон Вейл и какими способностями он обладает?"
-
-print(f"\n🔍 Запрос пользователя: '{query}'")
-
-# 5. Поиск в индексе (берем 3 самых релевантных чанка)
-docs = db.similarity_search(query, k=3)
-
-if not docs:
-    print("❌ В базе знаний не найдено подходящих фрагментов для этого вопроса.")
+# Быстрая проверка: сколько всего чанков в индексе (просто для уверенности)
+# Мы не можем сделать db.count(), но можем попробовать найти что-то простое
+test_docs = db.similarity_search("король", k=1)
+print(f"🧪 Тест: поиск по слову 'король' нашел чанков: {len(test_docs)}")
+if len(test_docs) == 0:
+    print("⚠️ Внимание: Даже общий поиск ничего не нашел. Проверь путь к индексу!")
 else:
-    print("\n=== НАЙДЕННЫЕ ЧАНКИ (Контекст) ===")
-    for i, doc in enumerate(docs, 1):
-        source_file = doc.metadata.get('filename', 'unknown')
-        print(f"[Фрагмент {i}] Источник: {source_file}")
-        print(f"Текст: {doc.page_content[:200]}...\n")
+    print(f"✅ Отлично! В индексе есть данные.")
 
-    # 6. Сборка промпта
-    prompt_template = """
-Ты — ассистент, который отвечает на вопросы строго на основе предоставленного контекста. 
-Если в контексте нет информации для ответа, скажи: «В базе знаний нет информации по этому вопросу».
-Не выдумывай факты.
+# --- ТЕХНИКИ ПРОМПТИНГА ---
+FEW_SHOT_EXAMPLES = """
+Q: Кто такой Аркон Вейл?
+A: Аркон Вейл — наследник рода Вейлов. Согласно документу arkon_veil.md, он обладает способностями к управлению стихиями.
 
-Вопрос пользователя: {query}
+Q: Из чего сделан Трон Вечной Стали?
+A: Трон Вечной Стали сделан из редкого металла, добываемого в северных землях. Источник: chronicles.md
+"""
 
-Контекст (найденные фрагменты):
-{context}
+COT_INSTRUCTION = """
+System: Ты помощник, который сначала размышляет, а потом отвечает. Всегда пиши свои шаги нумерованным списком.
+Отвечай строго на основе предоставленного контекста. Если информации нет — скажи: «В базе знаний нет информации по этому вопросу».
 
+ПРИМЕРЫ ПРАВИЛЬНОГО ОТВЕТОВ (Few-Shot):
+{few_shot_examples}
+
+Теперь ответь на вопрос пользователя, пошагово объясняя свои рассуждения:
+
+Вопрос: {query}
+Контекст: {context}
 Ответ:
 """
 
-    prompt = ChatPromptTemplate.from_template(prompt_template)
+def generate_prompt(query: str):
+    docs = db.similarity_search(query, k=3) 
     
-    # Склеиваем чанки через разделитель
+    # Если документов нет
+    if not docs:
+        return None, "В базе знаний нет информации по этому вопросу."
+
+    # Собираем контекст
     context_texts = [doc.page_content for doc in docs]
     context_str = "\n---\n".join(context_texts)
-    
-    final_prompt = prompt.format(query=query, context=context_str)
 
-    print("="*60)
-    print("📄 ГОТОВЫЙ ПРОМПТ (скопируй и вставь в LLM):")
-    print("="*60)
-    print(final_prompt)
-    print("="*60)
-    
-    print("\n✅ RAG-пайплайн работает! Чанки найдены, промпт сформирован.")
-    print("💡 Для получения реального ответа скопируй текст выше и вставь его в чат с Qwen или другой LLM.")
+    prompt = ChatPromptTemplate.from_template(COT_INSTRUCTION)
+    final_prompt = prompt.format(
+        few_shot_examples=FEW_SHOT_EXAMPLES,
+        query=query,
+        context=context_str
+    )
+
+    # Для отладки: выведем, какие именно куски попали в контекст
+    print("\n🔍 КУСКИ, ПОПАВШИЕ В КОНТЕКСТ (для проверки):")
+    for i, doc in enumerate(docs):
+        source = doc.metadata.get('filename', 'unknown')
+        snippet = doc.page_content[:80].replace('\n', ' ')
+        print(f"  [{i+1}] Файл: {source} | Текст: {snippet}...")
+
+    return final_prompt, docs
+
+# --- ГЛАВНЫЙ ЦИКЛ ---
+print("\n🎉 RAG-бот готов к работе! Введите вопрос (или 'exit' для выхода):")
+
+while True:
+    try:
+        user_input = input("\n❓ Вопрос: ").strip()
+        if user_input.lower() in ['exit', 'quit', 'q']:
+            print("👋 До свидания!")
+            break
+        
+        if not user_input:
+            continue
+
+        print("🔍 Поиск в базе знаний...")
+        prompt, docs = generate_prompt(user_input)
+
+        # ПРАВИЛЬНАЯ ОБРАБОТКА РЕЗУЛЬТАТА
+        if prompt is None:
+            # Если промпт None, значит, документов не найдено
+            print(f"🤖 Ответ бота: {docs}") 
+            # docs здесь содержит строку "В базе знаний нет информации..."
+        else:
+            print("\n--- СФОРМИРОВАННЫЙ ПРОМПТ (отправляется в LLM) ---")
+            print(prompt)
+            print("--------------------------------------------------")
+            
+            print("\n💡 Что делать дальше:")
+            print("1. Скопируй текст выше (между линиями).")
+            print("2. Вставь его в любой чат с LLM (Qwen, ChatGPT, Claude).")
+            print("3. Получи ответ с объяснением шагов.")
+
+    except KeyboardInterrupt:
+        print("\n👋 До свидания!")
+        break
+    except Exception as e:
+        print(f"❌ Произошла ошибка: {e}") 
