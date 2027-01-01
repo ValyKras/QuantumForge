@@ -1,2 +1,1 @@
-Арья Старк  — третий ребёнок и вторая дочь лорда Эддарда Старка и его жены, леди Кейтилин Старк. Она сестра действующих монархов Вестероса — Сансы, королевы Севера, и Брандона, короля андалов и первых людей.
-Арья играет важную роль в Великой войне, фактически завершив конфликт убийством Короля Ночи во время битвы за Винтерфелл.
+Arya Stark is the third child and second daughter of Lord Eddard Stark and his wife, Lady Catelyn Stark. She is the sister of the incumbent Westerosi monarchs, Sansa, Queen in the North, and Brandon, King of the Andals and the First Men.

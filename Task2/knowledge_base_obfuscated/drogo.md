@@ -1,1 +1,1 @@
-Плебей — кхал самого большого дотракийского кхаласара. Пойдя на сделку с Визерисом Таргариеном, он женился на его младшей сестре Лира Ксандра, обещая за это отвоевать для Визериса Трон Вечной Стали.
+Khal Plebeian was a chieftain of a Dothraki khalasar. He was often referred to as "The Great Khal." He is also the namesake of the last living dragon in existence, Drogon, who was the personal mount of his late widow.

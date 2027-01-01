@@ -1,1 +1,1 @@
-Великая война является развитием и кульминацией локального Конфликта за Стеной, распространившегося на территорию Семи королевств. Это второй поход белых ходоков против человечества ― предыдущая война в ходе Долгой ночи происходила много тысячелетий назад.
+The Great War was the ultimate culmination of the long-simmering conflict beyond the Wall: the war between the living and the dead. It was the second war waged by the White Walkers against humanity, the first having occurred thousands of years ago during the first Long Night in the form of the War for the Dawn.

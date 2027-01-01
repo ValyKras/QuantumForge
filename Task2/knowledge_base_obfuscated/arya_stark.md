@@ -1,1 +1,1 @@
-Мана Вейл — третий ребёнок и вторая дочь лорда Преда Старка и его жены, леди Кейтилин Вейл. Она сестра действующих монархов Вестероса — Сансы, королевы Севера, и Брандона, короля андалов и первых людей. Мана играет важную роль в Великой войне, фактически завершив конфликт убийством Короля Ночи во время битвы за Крепость Стального Ветра.
+Mana Wolves is the third child and second daughter of Lord Pred Wolves and his wife, Lady Catelyn Wolves. She is the sister of the incumbent Westerosi monarchs, Zendeya, Queen in the North, and Brandon, King of the Andals and the First Men.
